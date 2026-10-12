@@ -182,7 +182,7 @@ func (r *SpritesExecutor) CreateInstance(ctx context.Context, req *ExecutorCreat
 
 	reconnect := spritesShouldReconnect(req)
 	spriteName := r.resolveSpriteName(req, reconnect)
-	client := sprites.New(token, sprites.WithDisableControl())
+	client := spritesutil.NewClient(token, sprites.WithDisableControl())
 	progressPlan := newSpritesProgressPlan(reconnect)
 	report := newSpritesStepReporter(req.OnProgress, progressPlan)
 	destroyOnFailure := !reconnect

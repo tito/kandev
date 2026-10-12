@@ -338,7 +338,7 @@ func (h *Handler) destroyInstance(ctx context.Context, secretID, name string) er
 		return fmt.Errorf("API token not configured: %w", err)
 	}
 
-	client := sprites.New(token)
+	client := NewClient(token)
 	sprite := client.Sprite(name)
 	if err := sprite.Destroy(); err != nil {
 		return fmt.Errorf("failed to destroy sprite %q: %w", name, err)
@@ -359,7 +359,7 @@ func (h *Handler) destroyAll(ctx context.Context, secretID string) (int, error) 
 	}
 
 	destroyed := 0
-	client := sprites.New(token)
+	client := NewClient(token)
 	for _, inst := range instances {
 		sprite := client.Sprite(inst.Name)
 		if err := sprite.Destroy(); err != nil {
@@ -435,7 +435,7 @@ func (h *Handler) createClient(ctx context.Context, secretID string) (*sprites.C
 	if err != nil {
 		return nil, fmt.Errorf("API token not configured: %w", err)
 	}
-	return sprites.New(token, sprites.WithDisableControl()), nil
+	return NewClient(token, sprites.WithDisableControl()), nil
 }
 
 func (h *Handler) getNetworkPolicy(ctx context.Context, secretID, spriteName string) (*sprites.NetworkPolicy, error) {

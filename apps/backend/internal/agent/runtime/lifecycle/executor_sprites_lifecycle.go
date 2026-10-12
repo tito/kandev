@@ -66,7 +66,7 @@ func (r *SpritesExecutor) StopInstance(ctx context.Context, instance *ExecutorIn
 			zap.String("instance_id", instance.InstanceID))
 		return nil
 	}
-	client := sprites.New(token)
+	client := spritesutil.NewClient(token)
 	sprite := client.Sprite(spriteName)
 	r.runTerminalCleanupScript(ctx, sprite, instance)
 	if err := sprite.Destroy(); err != nil {
@@ -193,7 +193,7 @@ func (r *SpritesExecutor) GetRemoteStatus(ctx context.Context, instance *Executo
 	stepCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 
-	client := sprites.New(token, sprites.WithDisableControl())
+	client := spritesutil.NewClient(token, sprites.WithDisableControl())
 	sprite, err := client.GetSprite(stepCtx, spriteName)
 	if err != nil {
 		return nil, err

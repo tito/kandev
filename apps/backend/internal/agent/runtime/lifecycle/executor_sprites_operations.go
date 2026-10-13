@@ -57,8 +57,32 @@ func (r *SpritesExecutor) createSprite(ctx context.Context, client *sprites.Clie
 	return sprite, nil
 }
 
+// spriteAgentctlPlatform maps `uname -m` output to a linux helper platform, defaulting to amd64.
+func spriteAgentctlPlatform(unameArch string) SSHRemotePlatform {
+	arch := normalizeSSHRemoteArch(unameArch)
+	if arch == "" {
+		arch = sshRemoteGOARCHAMD64
+	}
+	return SSHRemotePlatform{GOOS: sshRemoteGOOSLinux, GOARCH: arch}
+}
+
+func (r *SpritesExecutor) detectAgentctlPlatform(ctx context.Context, sprite *sprites.Sprite) SSHRemotePlatform {
+	archCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	out, err := sprite.CommandContext(archCtx, "uname", "-m").Output()
+	if err != nil {
+		r.logger.Warn("failed to detect sprite architecture, assuming amd64", zap.Error(err))
+	}
+	platform := spriteAgentctlPlatform(string(out))
+	r.logger.Debug("detected sprite architecture",
+		zap.String("uname_m", strings.TrimSpace(string(out))),
+		zap.String("platform", platform.String()))
+	return platform
+}
+
 func (r *SpritesExecutor) uploadAgentctl(ctx, helperCtx context.Context, sprite *sprites.Sprite, onProgress PrepareProgressCallback) error {
-	binaryPath, err := r.agentctlResolver.ResolveLinuxBinaryContext(helperCtx, onProgress)
+	platform := r.detectAgentctlPlatform(ctx, sprite)
+	binaryPath, err := r.agentctlResolver.ResolveRemoteBinaryContext(helperCtx, platform, onProgress)
 	if err != nil {
 		return fmt.Errorf("agentctl binary not found: %w", err)
 	}
@@ -728,5 +752,19 @@ func (r *SpritesExecutor) waitForHealth(ctx context.Context, sprite *sprites.Spr
 		}
 		time.Sleep(spriteHealthRetryWait)
 	}
-	return fmt.Errorf("agentctl did not become healthy within %v", spriteHealthTimeout)
+	err := fmt.Errorf("agentctl did not become healthy within %v", spriteHealthTimeout)
+	if tail := r.agentctlLogTail(ctx, sprite); tail != "" {
+		return fmt.Errorf("%w; /tmp/agentctl.log:\n%s", err, tail)
+	}
+	return err
+}
+
+func (r *SpritesExecutor) agentctlLogTail(ctx context.Context, sprite *sprites.Sprite) string {
+	tailCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	out, err := sprite.CommandContext(tailCtx, "tail", "-n", "20", "/tmp/agentctl.log").CombinedOutput()
+	if err != nil {
+		r.logger.Debug("failed to read agentctl log from sprite", zap.Error(err))
+	}
+	return strings.TrimSpace(string(out))
 }

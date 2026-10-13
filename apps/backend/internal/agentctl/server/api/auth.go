@@ -105,7 +105,8 @@ func (s *Server) instanceAuth(staticToken string, exemptPaths ...string) gin.Han
 			return
 		}
 
-		if s.credentialSource == nil && staticToken == "" {
+		source := activeCredentialSource(s.credentialSource)
+		if source == nil && staticToken == "" {
 			c.Next()
 			return
 		}
@@ -116,8 +117,8 @@ func (s *Server) instanceAuth(staticToken string, exemptPaths ...string) gin.Han
 			return
 		}
 
-		if s.credentialSource != nil {
-			accepted, invalidated := s.credentialSource.AcceptsFullWithInvalidation(token)
+		if source != nil {
+			accepted, invalidated := source.AcceptsFullWithInvalidation(token)
 			if !accepted {
 				c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{errKey: errInvalidAuthToken})
 				return
@@ -140,6 +141,14 @@ func (s *Server) instanceAuth(staticToken string, exemptPaths ...string) gin.Han
 		c.Set(authenticatedControlContextKey, true)
 		c.Next()
 	}
+}
+
+// activeCredentialSource returns nil for a source without a credential, matching controlCredentialAuth.
+func activeCredentialSource(src InstanceCredentialSource) InstanceCredentialSource {
+	if latest, ok := src.(interface{ Latest() string }); ok && latest.Latest() == "" {
+		return nil
+	}
+	return src
 }
 
 // credentialInvalidatedFromContext reads the invalidation channel instanceAuth

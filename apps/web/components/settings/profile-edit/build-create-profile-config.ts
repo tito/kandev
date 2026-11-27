@@ -5,12 +5,14 @@ import type {
 } from "@/components/settings/profile-edit/remote-credentials-card";
 import type { AdditionalNetworkRow } from "@/components/settings/profile-edit/use-docker-networks-form-state";
 import { applyDockerNetworks } from "@/components/settings/profile-edit/build-docker-network-config";
+import { SPRITES_API_URL_KEY } from "@/components/settings/profile-edit/sprites-api-url";
 
 export type BuildProfileConfigInput = {
   isRemote: boolean;
   isSprites: boolean;
   isDocker: boolean;
   isLocalDocker: boolean;
+  spritesApiUrl: string;
   networkPolicyRules: NetworkPolicyRule[];
   remoteCredentials: string[];
   configBundleIds: string[];
@@ -43,9 +45,7 @@ export function buildProfileConfig(
     gitUserEmail,
   } = input;
   const config: Record<string, string> = {};
-  if (isSprites && networkPolicyRules.length > 0) {
-    config.sprites_network_policy_rules = JSON.stringify(networkPolicyRules);
-  }
+  if (isSprites) applySpritesCreateConfig(config, networkPolicyRules, input.spritesApiUrl);
   if (isRemote && remoteCredentials.length > 0) {
     config.remote_credentials = JSON.stringify(remoteCredentials);
   }
@@ -72,6 +72,17 @@ export function buildProfileConfig(
   }
   applyDockerCreateConfig(config, input);
   return Object.keys(config).length > 0 ? config : undefined;
+}
+
+function applySpritesCreateConfig(
+  config: Record<string, string>,
+  networkPolicyRules: NetworkPolicyRule[],
+  apiUrl: string,
+): void {
+  if (networkPolicyRules.length > 0) {
+    config.sprites_network_policy_rules = JSON.stringify(networkPolicyRules);
+  }
+  if (apiUrl.trim()) config[SPRITES_API_URL_KEY] = apiUrl.trim();
 }
 
 function applyDockerCreateConfig(

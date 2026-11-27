@@ -98,17 +98,51 @@ type SpritesTestStep struct {
 	Error      string `json:"error,omitempty"`
 }
 
+// --- Request target ---
+
+// target identifies the Sprites account and endpoint for one request.
+type target struct {
+	SecretID string `json:"secret_id"`
+	APIURL   string `json:"api_url"`
+}
+
+func queryTarget(c *gin.Context) (target, bool) {
+	t := target{SecretID: c.Query("secret_id"), APIURL: c.Query("api_url")}
+	if err := ValidateAPIURL(t.APIURL); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return t, false
+	}
+	return t, true
+}
+
+func parseTargetPayload(msg *ws.Message, payload any, t *target) (*ws.Message, bool) {
+	if err := msg.ParsePayload(payload); err != nil {
+		resp, _ := ws.NewError(msg.ID, msg.Action, ws.ErrorCodeBadRequest, "invalid payload", nil)
+		return resp, false
+	}
+	if err := ValidateAPIURL(t.APIURL); err != nil {
+		resp, _ := ws.NewError(msg.ID, msg.Action, ws.ErrorCodeBadRequest, err.Error(), nil)
+		return resp, false
+	}
+	return nil, true
+}
+
 // --- HTTP handlers ---
 
 func (h *Handler) httpStatus(c *gin.Context) {
-	secretID := c.Query("secret_id")
-	status := h.getStatus(c.Request.Context(), secretID)
-	c.JSON(http.StatusOK, status)
+	t, ok := queryTarget(c)
+	if !ok {
+		return
+	}
+	c.JSON(http.StatusOK, h.getStatus(c.Request.Context(), t))
 }
 
 func (h *Handler) httpListInstances(c *gin.Context) {
-	secretID := c.Query("secret_id")
-	instances, err := h.listInstances(c.Request.Context(), secretID)
+	t, ok := queryTarget(c)
+	if !ok {
+		return
+	}
+	instances, err := h.listInstances(c.Request.Context(), t)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -117,9 +151,12 @@ func (h *Handler) httpListInstances(c *gin.Context) {
 }
 
 func (h *Handler) httpDestroyInstance(c *gin.Context) {
-	secretID := c.Query("secret_id")
+	t, ok := queryTarget(c)
+	if !ok {
+		return
+	}
 	name := c.Param("name")
-	if err := h.destroyInstance(c.Request.Context(), secretID, name); err != nil {
+	if err := h.destroyInstance(c.Request.Context(), t, name); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -127,8 +164,11 @@ func (h *Handler) httpDestroyInstance(c *gin.Context) {
 }
 
 func (h *Handler) httpDestroyAll(c *gin.Context) {
-	secretID := c.Query("secret_id")
-	count, err := h.destroyAll(c.Request.Context(), secretID)
+	t, ok := queryTarget(c)
+	if !ok {
+		return
+	}
+	count, err := h.destroyAll(c.Request.Context(), t)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -137,19 +177,24 @@ func (h *Handler) httpDestroyAll(c *gin.Context) {
 }
 
 func (h *Handler) httpTest(c *gin.Context) {
-	secretID := c.Query("secret_id")
-	result := h.testConnection(c.Request.Context(), secretID)
-	c.JSON(http.StatusOK, result)
+	t, ok := queryTarget(c)
+	if !ok {
+		return
+	}
+	c.JSON(http.StatusOK, h.testConnection(c.Request.Context(), t))
 }
 
 func (h *Handler) httpGetNetworkPolicy(c *gin.Context) {
-	secretID := c.Query("secret_id")
+	t, ok := queryTarget(c)
+	if !ok {
+		return
+	}
 	spriteName := c.Query("sprite_name")
 	if spriteName == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "sprite_name is required"})
 		return
 	}
-	policy, err := h.getNetworkPolicy(c.Request.Context(), secretID, spriteName)
+	policy, err := h.getNetworkPolicy(c.Request.Context(), t, spriteName)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -158,7 +203,10 @@ func (h *Handler) httpGetNetworkPolicy(c *gin.Context) {
 }
 
 func (h *Handler) httpUpdateNetworkPolicy(c *gin.Context) {
-	secretID := c.Query("secret_id")
+	t, ok := queryTarget(c)
+	if !ok {
+		return
+	}
 	spriteName := c.Query("sprite_name")
 	if spriteName == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "sprite_name is required"})
@@ -171,7 +219,7 @@ func (h *Handler) httpUpdateNetworkPolicy(c *gin.Context) {
 		return
 	}
 
-	if err := h.updateNetworkPolicy(c.Request.Context(), secretID, spriteName, &policy); err != nil {
+	if err := h.updateNetworkPolicy(c.Request.Context(), t, spriteName, &policy); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -181,65 +229,64 @@ func (h *Handler) httpUpdateNetworkPolicy(c *gin.Context) {
 // --- WS handlers ---
 
 func (h *Handler) wsStatus(ctx context.Context, msg *ws.Message) (*ws.Message, error) {
-	var payload struct {
-		SecretID string `json:"secret_id"`
+	var payload target
+	if resp, ok := parseTargetPayload(msg, &payload, &payload); !ok {
+		return resp, nil
 	}
-	if err := msg.ParsePayload(&payload); err != nil {
-		return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeBadRequest, "invalid payload", nil)
-	}
-	return ws.NewResponse(msg.ID, msg.Action, h.getStatus(ctx, payload.SecretID))
+	return ws.NewResponse(msg.ID, msg.Action, h.getStatus(ctx, payload))
 }
 
 func (h *Handler) wsListInstances(ctx context.Context, msg *ws.Message) (*ws.Message, error) {
-	var payload struct {
-		SecretID string `json:"secret_id"`
+	var payload target
+	if resp, ok := parseTargetPayload(msg, &payload, &payload); !ok {
+		return resp, nil
 	}
-	if err := msg.ParsePayload(&payload); err != nil {
-		return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeBadRequest, "invalid payload", nil)
-	}
-	instances, err := h.listInstances(ctx, payload.SecretID)
+	instances, err := h.listInstances(ctx, payload)
 	if err != nil {
 		return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeInternalError, err.Error(), nil)
 	}
 	return ws.NewResponse(msg.ID, msg.Action, instances)
 }
 
+type destroyPayload struct {
+	target
+	Name string `json:"name"`
+}
+
 func (h *Handler) wsDestroyInstance(ctx context.Context, msg *ws.Message) (*ws.Message, error) {
-	var payload struct {
-		SecretID string `json:"secret_id"`
-		Name     string `json:"name"`
+	var payload destroyPayload
+	if resp, ok := parseTargetPayload(msg, &payload, &payload.target); !ok {
+		return resp, nil
 	}
-	if err := msg.ParsePayload(&payload); err != nil {
-		return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeBadRequest, "invalid payload", nil)
-	}
-	if err := h.destroyInstance(ctx, payload.SecretID, payload.Name); err != nil {
+	if err := h.destroyInstance(ctx, payload.target, payload.Name); err != nil {
 		return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeInternalError, err.Error(), nil)
 	}
 	return ws.NewResponse(msg.ID, msg.Action, map[string]bool{"success": true})
 }
 
 func (h *Handler) wsTest(ctx context.Context, msg *ws.Message) (*ws.Message, error) {
-	var payload struct {
-		SecretID string `json:"secret_id"`
+	var payload target
+	if resp, ok := parseTargetPayload(msg, &payload, &payload); !ok {
+		return resp, nil
 	}
-	if err := msg.ParsePayload(&payload); err != nil {
-		return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeBadRequest, "invalid payload", nil)
-	}
-	return ws.NewResponse(msg.ID, msg.Action, h.testConnection(ctx, payload.SecretID))
+	return ws.NewResponse(msg.ID, msg.Action, h.testConnection(ctx, payload))
+}
+
+type networkPolicyPayload struct {
+	target
+	SpriteName string                `json:"sprite_name"`
+	Policy     sprites.NetworkPolicy `json:"policy"`
 }
 
 func (h *Handler) wsGetNetworkPolicy(ctx context.Context, msg *ws.Message) (*ws.Message, error) {
-	var payload struct {
-		SecretID   string `json:"secret_id"`
-		SpriteName string `json:"sprite_name"`
-	}
-	if err := msg.ParsePayload(&payload); err != nil {
-		return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeBadRequest, "invalid payload", nil)
+	var payload networkPolicyPayload
+	if resp, ok := parseTargetPayload(msg, &payload, &payload.target); !ok {
+		return resp, nil
 	}
 	if payload.SpriteName == "" {
 		return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeBadRequest, "sprite_name is required", nil)
 	}
-	policy, err := h.getNetworkPolicy(ctx, payload.SecretID, payload.SpriteName)
+	policy, err := h.getNetworkPolicy(ctx, payload.target, payload.SpriteName)
 	if err != nil {
 		return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeInternalError, err.Error(), nil)
 	}
@@ -247,18 +294,14 @@ func (h *Handler) wsGetNetworkPolicy(ctx context.Context, msg *ws.Message) (*ws.
 }
 
 func (h *Handler) wsUpdateNetworkPolicy(ctx context.Context, msg *ws.Message) (*ws.Message, error) {
-	var payload struct {
-		SecretID   string                `json:"secret_id"`
-		SpriteName string                `json:"sprite_name"`
-		Policy     sprites.NetworkPolicy `json:"policy"`
-	}
-	if err := msg.ParsePayload(&payload); err != nil {
-		return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeBadRequest, "invalid payload", nil)
+	var payload networkPolicyPayload
+	if resp, ok := parseTargetPayload(msg, &payload, &payload.target); !ok {
+		return resp, nil
 	}
 	if payload.SpriteName == "" {
 		return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeBadRequest, "sprite_name is required", nil)
 	}
-	if err := h.updateNetworkPolicy(ctx, payload.SecretID, payload.SpriteName, &payload.Policy); err != nil {
+	if err := h.updateNetworkPolicy(ctx, payload.target, payload.SpriteName, &payload.Policy); err != nil {
 		return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeInternalError, err.Error(), nil)
 	}
 	return ws.NewResponse(msg.ID, msg.Action, map[string]bool{"success": true})
@@ -276,16 +319,13 @@ func (h *Handler) getToken(ctx context.Context, secretID string) (string, error)
 	return h.secretStore.Reveal(ctx, secretID)
 }
 
-func (h *Handler) getStatus(ctx context.Context, secretID string) *SpritesStatus {
-	token, err := h.getToken(ctx, secretID)
-	if err != nil {
-		return &SpritesStatus{TokenConfigured: false}
-	}
-	if token == "" {
+func (h *Handler) getStatus(ctx context.Context, t target) *SpritesStatus {
+	token, err := h.getToken(ctx, t.SecretID)
+	if err != nil || token == "" {
 		return &SpritesStatus{TokenConfigured: false}
 	}
 
-	instances, err := h.listInstances(ctx, secretID)
+	instances, err := h.listInstances(ctx, t)
 	if err != nil {
 		return &SpritesStatus{
 			TokenConfigured: true,
@@ -301,8 +341,8 @@ func (h *Handler) getStatus(ctx context.Context, secretID string) *SpritesStatus
 	}
 }
 
-func (h *Handler) listInstances(ctx context.Context, secretID string) ([]*SpritesInstance, error) {
-	client, err := h.createClient(ctx, secretID)
+func (h *Handler) listInstances(ctx context.Context, t target) ([]*SpritesInstance, error) {
+	client, err := h.createClient(ctx, t)
 	if err != nil {
 		return nil, err
 	}
@@ -332,13 +372,13 @@ func (h *Handler) listInstances(ctx context.Context, secretID string) ([]*Sprite
 	return result, nil
 }
 
-func (h *Handler) destroyInstance(ctx context.Context, secretID, name string) error {
-	token, err := h.getToken(ctx, secretID)
+func (h *Handler) destroyInstance(ctx context.Context, t target, name string) error {
+	token, err := h.getToken(ctx, t.SecretID)
 	if err != nil {
 		return fmt.Errorf("API token not configured: %w", err)
 	}
 
-	client := NewClient(token)
+	client := NewClient(token, t.APIURL)
 	sprite := client.Sprite(name)
 	if err := sprite.Destroy(); err != nil {
 		return fmt.Errorf("failed to destroy sprite %q: %w", name, err)
@@ -347,19 +387,19 @@ func (h *Handler) destroyInstance(ctx context.Context, secretID, name string) er
 	return nil
 }
 
-func (h *Handler) destroyAll(ctx context.Context, secretID string) (int, error) {
-	instances, err := h.listInstances(ctx, secretID)
+func (h *Handler) destroyAll(ctx context.Context, t target) (int, error) {
+	instances, err := h.listInstances(ctx, t)
 	if err != nil {
 		return 0, err
 	}
 
-	token, err := h.getToken(ctx, secretID)
+	token, err := h.getToken(ctx, t.SecretID)
 	if err != nil {
 		return 0, err
 	}
 
 	destroyed := 0
-	client := NewClient(token)
+	client := NewClient(token, t.APIURL)
 	for _, inst := range instances {
 		sprite := client.Sprite(inst.Name)
 		if err := sprite.Destroy(); err != nil {
@@ -372,13 +412,13 @@ func (h *Handler) destroyAll(ctx context.Context, secretID string) (int, error) 
 	return destroyed, nil
 }
 
-func (h *Handler) testConnection(ctx context.Context, secretID string) *SpritesTestResult {
+func (h *Handler) testConnection(ctx context.Context, t target) *SpritesTestResult {
 	start := time.Now()
 	result := &SpritesTestResult{}
 
 	// Step 1: Get token
 	tokenStep := h.runTestStep("Get API token", func() error {
-		_, err := h.getToken(ctx, secretID)
+		_, err := h.getToken(ctx, t.SecretID)
 		return err
 	})
 	result.Steps = append(result.Steps, tokenStep)
@@ -391,7 +431,7 @@ func (h *Handler) testConnection(ctx context.Context, secretID string) *SpritesT
 	// Step 2: List sprites (verifies token + API connectivity)
 	var instanceCount int
 	listStep := h.runTestStep("List sprites", func() error {
-		instances, err := h.listInstances(ctx, secretID)
+		instances, err := h.listInstances(ctx, t)
 		if err != nil {
 			return err
 		}
@@ -430,16 +470,16 @@ func (h *Handler) runTestStep(name string, fn func() error) SpritesTestStep {
 	return step
 }
 
-func (h *Handler) createClient(ctx context.Context, secretID string) (*sprites.Client, error) {
-	token, err := h.getToken(ctx, secretID)
+func (h *Handler) createClient(ctx context.Context, t target) (*sprites.Client, error) {
+	token, err := h.getToken(ctx, t.SecretID)
 	if err != nil {
 		return nil, fmt.Errorf("API token not configured: %w", err)
 	}
-	return NewClient(token, sprites.WithDisableControl()), nil
+	return NewClient(token, t.APIURL, sprites.WithDisableControl()), nil
 }
 
-func (h *Handler) getNetworkPolicy(ctx context.Context, secretID, spriteName string) (*sprites.NetworkPolicy, error) {
-	client, err := h.createClient(ctx, secretID)
+func (h *Handler) getNetworkPolicy(ctx context.Context, t target, spriteName string) (*sprites.NetworkPolicy, error) {
+	client, err := h.createClient(ctx, t)
 	if err != nil {
 		return nil, err
 	}
@@ -455,8 +495,8 @@ func (h *Handler) getNetworkPolicy(ctx context.Context, secretID, spriteName str
 	return policy, nil
 }
 
-func (h *Handler) updateNetworkPolicy(ctx context.Context, secretID, spriteName string, policy *sprites.NetworkPolicy) error {
-	client, err := h.createClient(ctx, secretID)
+func (h *Handler) updateNetworkPolicy(ctx context.Context, t target, spriteName string, policy *sprites.NetworkPolicy) error {
+	client, err := h.createClient(ctx, t)
 	if err != nil {
 		return err
 	}

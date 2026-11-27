@@ -16,7 +16,7 @@ import (
 )
 
 type spritesClientFactorySetter interface {
-	setSpritesClientFactory(func(string) *sprites.Client)
+	setSpritesClientFactory(func(token, apiURL string) *sprites.Client)
 }
 
 func TestSpritesExecutorClosesHostProxyWithoutDestroyingSprites(t *testing.T) {
@@ -103,7 +103,7 @@ func TestSpritesRecoveryAttachesSavedSpriteWithoutProvisioning(t *testing.T) {
 	if !ok {
 		t.Fatal("SpritesExecutor does not expose the recovery client factory seam")
 	}
-	setter.setSpritesClientFactory(func(token string) *sprites.Client {
+	setter.setSpritesClientFactory(func(token, _ string) *sprites.Client {
 		if token != "api-token" {
 			t.Errorf("Sprites API token = %q, want resolved secret", token)
 		}
@@ -237,7 +237,7 @@ func TestSpritesRecoveryClassifiesMissingSavedSprite(t *testing.T) {
 	if !ok {
 		t.Fatal("SpritesExecutor does not expose the recovery client factory seam")
 	}
-	setter.setSpritesClientFactory(func(token string) *sprites.Client {
+	setter.setSpritesClientFactory(func(token, _ string) *sprites.Client {
 		return sprites.New(token, sprites.WithBaseURL(api.server.URL), sprites.WithDisableControl())
 	})
 	recovery, ok := interface{}(exec).(DetailedRecoveryBackend)

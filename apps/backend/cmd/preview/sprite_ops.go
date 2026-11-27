@@ -25,7 +25,7 @@ const (
 )
 
 func newSpriteClient(token string) *sprites.Client {
-	return spritesutil.NewClient(token)
+	return spritesutil.NewClient(token, "")
 }
 
 // getOrCreateSprite returns an existing sprite or creates a new one.

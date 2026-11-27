@@ -39,6 +39,7 @@ func newTestSpritesExecutor(store secrets.SecretStore) *SpritesExecutor {
 		secretStore: store,
 		logger:      newTestLogger(),
 		tokens:      make(map[string]string),
+		apiURLs:     make(map[string]string),
 		proxies:     make(map[string]*SpritesProxySession),
 		mu:          sync.RWMutex{},
 	}

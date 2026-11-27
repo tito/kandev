@@ -40,6 +40,7 @@ export function pluginCredentialConfig(form: PluginCredentialForm): Record<strin
     ...form,
     isRemote: true,
     isSprites: false,
+    spritesApiUrl: "",
     networkPolicyRules: [],
     isDocker: false,
     isLocalDocker: false,

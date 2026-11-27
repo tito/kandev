@@ -13,31 +13,52 @@ import type { SpritesTestResult, SpritesTestStep } from "@/lib/types/http-sprite
 import { SettingsCard } from "@/components/settings/settings-card";
 import { SettingsCardHeader } from "@/components/settings/settings-card-header";
 import { useTranslation } from "react-i18next";
+import { useDebounce } from "@/hooks/use-debounce";
+import { SpritesApiUrlField } from "./sprites-api-url-field";
+import { isValidSpritesApiUrl } from "./sprites-api-url";
+
+const STATUS_DEBOUNCE_MS = 500;
 
 type SpritesApiKeyCardProps = {
   secretId: string | null;
   baselineSecretId?: string | null;
   onSecretIdChange: (id: string | null) => void;
+  apiUrl: string;
+  baselineApiUrl?: string;
+  onApiUrlChange: (value: string) => void;
   secrets: SecretListItem[];
 };
+
+// Returns the URL for status checks: the last valid value after typing stops.
+function useStatusApiUrl(apiUrl: string): string {
+  const debounced = useDebounce(apiUrl, STATUS_DEBOUNCE_MS);
+  const [lastValid, setLastValid] = useState(apiUrl);
+  if (debounced !== lastValid && isValidSpritesApiUrl(debounced)) setLastValid(debounced);
+  return lastValid;
+}
 
 export function SpritesApiKeyCard({
   secretId,
   baselineSecretId,
   onSecretIdChange,
+  apiUrl,
+  baselineApiUrl,
+  onApiUrlChange,
   secrets,
 }: SpritesApiKeyCardProps) {
   const { t } = useTranslation();
-  const { status } = useSprites(secretId ?? undefined);
+  const statusApiUrl = useStatusApiUrl(apiUrl);
+  const { status } = useSprites({ secretId: secretId ?? undefined, apiUrl: statusApiUrl });
+  const apiUrlValid = isValidSpritesApiUrl(apiUrl);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<SpritesTestResult | null>(null);
 
   const handleTest = useCallback(async () => {
-    if (!secretId) return;
+    if (!secretId || !apiUrlValid) return;
     setTesting(true);
     setTestResult(null);
     try {
-      const result = await testSpritesConnection(secretId);
+      const result = await testSpritesConnection({ secretId, apiUrl });
       setTestResult(result);
     } catch {
       setTestResult({
@@ -50,9 +71,11 @@ export function SpritesApiKeyCard({
     } finally {
       setTesting(false);
     }
-  }, [secretId]);
+  }, [secretId, apiUrl, apiUrlValid, t]);
 
-  const isDirty = baselineSecretId !== undefined && secretId !== baselineSecretId;
+  const secretDirty = baselineSecretId !== undefined && secretId !== baselineSecretId;
+  const apiUrlDirty = baselineApiUrl !== undefined && apiUrl !== baselineApiUrl;
+  const isDirty = secretDirty || apiUrlDirty;
   return (
     <SettingsCard isDirty={isDirty}>
       <SettingsCardHeader
@@ -71,13 +94,15 @@ export function SpritesApiKeyCard({
           onSecretIdChange={onSecretIdChange}
           secrets={secrets}
           label={t("executors:secret")}
-          isDirty={isDirty}
+          isDirty={secretDirty}
         />
+        <SpritesApiUrlField value={apiUrl} isDirty={apiUrlDirty} onChange={onApiUrlChange} />
         {secretId && (
           <ConnectionDetails
             status={status}
             testing={testing}
             testResult={testResult}
+            testDisabled={!apiUrlValid}
             onTest={handleTest}
           />
         )}
@@ -114,11 +139,13 @@ function ConnectionDetails({
   status,
   testing,
   testResult,
+  testDisabled,
   onTest,
 }: {
   status: ReturnType<typeof useSprites>["status"];
   testing: boolean;
   testResult: SpritesTestResult | null;
+  testDisabled: boolean;
   onTest: () => void;
 }) {
   const { t } = useTranslation();
@@ -129,7 +156,7 @@ function ConnectionDetails({
         variant="outline"
         size="sm"
         onClick={onTest}
-        disabled={testing}
+        disabled={testing || testDisabled}
         className="cursor-pointer"
       >
         {testing ? (

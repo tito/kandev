@@ -394,6 +394,8 @@ export type SpritesState = {
   instances: SpritesInstance[];
   loaded: boolean;
   loading: boolean;
+  /** Secret and API URL of the last load. */
+  key: string | null;
 };
 
 export type NotificationProvidersState = {
@@ -593,7 +595,7 @@ export type SettingsSliceActions = {
   removeSecret: (id: string) => void;
   setSpritesStatus: (status: SpritesStatus) => void;
   setSpritesInstances: (instances: SpritesInstance[]) => void;
-  setSpritesLoading: (loading: boolean) => void;
+  setSpritesLoading: (loading: boolean, key?: string) => void;
   removeSpritesInstance: (name: string) => void;
   setNotificationProviders: (state: NotificationProvidersUpdate) => void;
   setAppriseAvailable: (available: boolean) => void;

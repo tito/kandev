@@ -1,25 +1,34 @@
 "use client";
 
 import { useEffect } from "react";
-import { getSpritesStatus, listSpritesInstances } from "@/lib/api/domains/sprites-api";
+import {
+  getSpritesStatus,
+  listSpritesInstances,
+  type SpritesTarget,
+} from "@/lib/api/domains/sprites-api";
 import { useAppStore } from "@/components/state-provider";
 
-export function useSprites(secretId?: string) {
+export type { SpritesTarget };
+
+export function useSprites({ secretId, apiUrl = "" }: SpritesTarget) {
   const status = useAppStore((state) => state.sprites.status);
   const instances = useAppStore((state) => state.sprites.instances);
   const loaded = useAppStore((state) => state.sprites.loaded);
   const loading = useAppStore((state) => state.sprites.loading);
+  const loadedKey = useAppStore((state) => state.sprites.key);
   const setSpritesStatus = useAppStore((state) => state.setSpritesStatus);
   const setSpritesInstances = useAppStore((state) => state.setSpritesInstances);
   const setSpritesLoading = useAppStore((state) => state.setSpritesLoading);
+  const key = JSON.stringify([secretId ?? "", apiUrl.trim()]);
 
   useEffect(() => {
-    if (!secretId || loaded || loading) return;
-    setSpritesLoading(true);
+    if (!secretId || loading || (loaded && loadedKey === key)) return;
+    setSpritesLoading(true, key);
+    const target = { secretId, apiUrl };
 
     Promise.all([
-      getSpritesStatus(secretId, { cache: "no-store" }),
-      listSpritesInstances(secretId, { cache: "no-store" }),
+      getSpritesStatus(target, { cache: "no-store" }),
+      listSpritesInstances(target, { cache: "no-store" }),
     ])
       .then(([statusRes, instancesRes]) => {
         setSpritesStatus(statusRes);
@@ -32,7 +41,17 @@ export function useSprites(secretId?: string) {
       .finally(() => {
         setSpritesLoading(false);
       });
-  }, [loaded, loading, secretId, setSpritesStatus, setSpritesInstances, setSpritesLoading]);
+  }, [
+    apiUrl,
+    key,
+    loaded,
+    loadedKey,
+    loading,
+    secretId,
+    setSpritesStatus,
+    setSpritesInstances,
+    setSpritesLoading,
+  ]);
 
   return { status, instances, loaded, loading };
 }

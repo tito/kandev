@@ -7,6 +7,7 @@ import {
   type KubernetesProfileConfigForm,
 } from "@/components/settings/kubernetes-config";
 import { getExecutorProfileRuntimeFlags } from "@/components/settings/profile-edit/serialize-executor-config";
+import { parseSpritesApiUrl } from "@/components/settings/profile-edit/sprites-api-url";
 import type { Executor, ExecutorProfile } from "@/lib/types/http";
 
 export function useProfileRuntimeFormState(executor: Executor, profile: ExecutorProfile) {
@@ -14,6 +15,7 @@ export function useProfileRuntimeFormState(executor: Executor, profile: Executor
   const [dockerfile, setDockerfile] = useState(profile.config?.dockerfile ?? "");
   const [imageTag, setImageTag] = useState(profile.config?.image_tag ?? "");
   const [sshShell, setSshShell] = useState(profile.config?.ssh_shell ?? "");
+  const [spritesApiUrl, setSpritesApiUrl] = useState(() => parseSpritesApiUrl(profile.config));
   const [sshReclaimTaskDir, setSshReclaimTaskDir] = useState(() =>
     isSSHReclaimEnabled(profile.config),
   );
@@ -25,6 +27,7 @@ export function useProfileRuntimeFormState(executor: Executor, profile: Executor
     setDockerfile(profile.config?.dockerfile ?? "");
     setImageTag(profile.config?.image_tag ?? "");
     setSshShell(profile.config?.ssh_shell ?? "");
+    setSpritesApiUrl(parseSpritesApiUrl(profile.config));
     setSshReclaimTaskDir(isSSHReclaimEnabled(profile.config));
     setKubernetesProfile(parseKubernetesProfileConfig(profile.config));
   }, [profile.config]);
@@ -36,6 +39,8 @@ export function useProfileRuntimeFormState(executor: Executor, profile: Executor
     setImageTag,
     sshShell,
     setSshShell,
+    spritesApiUrl,
+    setSpritesApiUrl,
     sshReclaimTaskDir,
     setSshReclaimTaskDir,
     kubernetesProfile,

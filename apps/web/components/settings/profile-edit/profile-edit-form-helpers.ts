@@ -6,6 +6,7 @@ import {
   dockerNetworksInvalidReasonKey,
   type DockerNetworkFormValues,
 } from "./build-docker-network-config";
+import { isValidSpritesApiUrl } from "./sprites-api-url";
 
 const SPRITES_TOKEN_KEY = "SPRITES_API_TOKEN";
 
@@ -29,6 +30,7 @@ type ProfileValidationState = DockerNetworkFormValues & {
   mcpPolicyErrorKey: string | null;
   isSprites: boolean;
   spritesSecretId: string | null;
+  spritesApiUrl: string;
   kubernetesProfile: KubernetesProfileConfigForm;
 };
 
@@ -43,6 +45,9 @@ export function profileSaveInvalidReason(
   if (!form.name.trim()) return t("executors:profileNameIsRequired");
   if (form.mcpPolicyErrorKey) return t(form.mcpPolicyErrorKey);
   if (form.isSprites && !form.spritesSecretId) return t("executors:spritesTokenIsRequired");
+  if (form.isSprites && !isValidSpritesApiUrl(form.spritesApiUrl)) {
+    return t("executors:spritesApiUrlInvalid");
+  }
   const networkReasonKey = dockerNetworksInvalidReasonKey(form);
   if (networkReasonKey) return t(networkReasonKey);
   return form.isKubernetes ? kubernetesProfileInvalidReason(form.kubernetesProfile, t) : undefined;

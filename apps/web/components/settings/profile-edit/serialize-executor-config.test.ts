@@ -12,6 +12,7 @@ import {
 function form(overrides: Partial<ExecutorProfileConfigForm> = {}): ExecutorProfileConfigForm {
   return {
     isSprites: false,
+    spritesApiUrl: "",
     networkPolicyRules: [],
     isRemote: true,
     remoteCredentials: [],
@@ -42,7 +43,23 @@ function form(overrides: Partial<ExecutorProfileConfigForm> = {}): ExecutorProfi
   };
 }
 
+const REPLICA_URL = "https://replica";
+
 describe("buildSaveConfig", () => {
+  it("writes a trimmed Sprites API URL and removes an empty one", () => {
+    expect(
+      buildSaveConfig(form({ isSprites: true, spritesApiUrl: ` ${REPLICA_URL} ` })),
+    ).toMatchObject({ sprites_api_url: REPLICA_URL });
+    expect(
+      buildSaveConfig(form({ isSprites: true, spritesApiUrl: "" }), {
+        sprites_api_url: REPLICA_URL,
+      }),
+    ).not.toHaveProperty("sprites_api_url");
+    expect(
+      buildSaveConfig(form({ isSprites: false, spritesApiUrl: REPLICA_URL })),
+    ).not.toHaveProperty("sprites_api_url");
+  });
+
   it("classifies Kubernetes profiles as remote without Docker-only behavior", () => {
     expect(getExecutorProfileRuntimeFlags("k8s")).toEqual({
       isRemote: true,

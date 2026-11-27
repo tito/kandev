@@ -28,12 +28,21 @@ describe("profileSaveInvalidReason", () => {
     mcpPolicyErrorKey: null,
     isSprites: false,
     spritesSecretId: null,
+    spritesApiUrl: "",
     kubernetesProfile: {} as never,
     isDocker: true,
     primaryNetwork: "kandev",
     primaryGwPriority: "",
     additionalNetworks: [],
   };
+
+  it("blocks a Sprites save with an invalid API URL", () => {
+    const sprites = { ...base, isDocker: false, isSprites: true, spritesSecretId: "s1" };
+    expect(profileSaveInvalidReason({ ...sprites, spritesApiUrl: "ftp://x" }, false, t)).toBe(
+      "executors:spritesApiUrlInvalid",
+    );
+    expect(profileSaveInvalidReason({ ...sprites, spritesApiUrl: "" }, false, t)).toBeUndefined();
+  });
 
   it("blocks a save whose gateway priority the backend cannot read", () => {
     expect(profileSaveInvalidReason({ ...base, primaryGwPriority: "1.5" }, false, t)).toBe(

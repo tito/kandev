@@ -66,7 +66,7 @@ func (r *SpritesExecutor) StopInstance(ctx context.Context, instance *ExecutorIn
 			zap.String("instance_id", instance.InstanceID))
 		return nil
 	}
-	client := spritesutil.NewClient(token)
+	client := spritesutil.NewClient(token, r.apiURLFor(instance))
 	sprite := client.Sprite(spriteName)
 	r.runTerminalCleanupScript(ctx, sprite, instance)
 	if err := sprite.Destroy(); err != nil {
@@ -78,6 +78,7 @@ func (r *SpritesExecutor) StopInstance(ctx context.Context, instance *ExecutorIn
 
 	r.mu.Lock()
 	delete(r.tokens, instance.InstanceID)
+	delete(r.apiURLs, instance.InstanceID)
 	r.mu.Unlock()
 
 	r.logger.Info("sprite destroyed", zap.String(MetadataKeySpriteName, spriteName),
@@ -193,7 +194,7 @@ func (r *SpritesExecutor) GetRemoteStatus(ctx context.Context, instance *Executo
 	stepCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 
-	client := spritesutil.NewClient(token, sprites.WithDisableControl())
+	client := spritesutil.NewClient(token, r.apiURLFor(instance), sprites.WithDisableControl())
 	sprite, err := client.GetSprite(stepCtx, spriteName)
 	if err != nil {
 		return nil, err
@@ -229,6 +230,17 @@ func (r *SpritesExecutor) resolveTokenFromMetadata(ctx context.Context, instance
 	return revealed
 }
 
+// apiURLFor returns the cached API base URL, falling back to persisted metadata after a restart.
+func (r *SpritesExecutor) apiURLFor(instance *ExecutorInstance) string {
+	r.mu.RLock()
+	apiURL, ok := r.apiURLs[instance.InstanceID]
+	r.mu.RUnlock()
+	if ok {
+		return apiURL
+	}
+	return strings.TrimSpace(getMetadataString(instance.Metadata, spritesutil.ProfileConfigKeyAPIURL))
+}
+
 func nonZeroTimePtr(t time.Time) *time.Time {
 	if t.IsZero() {
 		return nil
@@ -248,6 +260,7 @@ func (r *SpritesExecutor) cleanupOnFailure(_ context.Context, sprite *sprites.Sp
 		delete(r.proxies, instanceID)
 	}
 	delete(r.tokens, instanceID)
+	delete(r.apiURLs, instanceID)
 	r.mu.Unlock()
 
 	if !destroySprite {

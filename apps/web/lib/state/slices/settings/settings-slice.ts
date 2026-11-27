@@ -39,7 +39,7 @@ export const defaultSettingsState: SettingsSliceState = {
   editors: { items: [], loaded: false, loading: false },
   prompts: { items: [], loaded: false, loading: false },
   secrets: { items: [], loaded: false, loading: false },
-  sprites: { status: null, instances: [], loaded: false, loading: false },
+  sprites: { status: null, instances: [], loaded: false, loading: false, key: null },
   notificationProviders: {
     items: [],
     events: [],
@@ -526,9 +526,10 @@ function createSecretAndSpriteActions(
         draft.sprites.instances = instances;
         draft.sprites.loaded = true;
       }),
-    setSpritesLoading: (loading) =>
+    setSpritesLoading: (loading, key) =>
       set((draft) => {
         draft.sprites.loading = loading;
+        if (key !== undefined) draft.sprites.key = key;
       }),
     removeSpritesInstance: (name) =>
       set((draft) => {

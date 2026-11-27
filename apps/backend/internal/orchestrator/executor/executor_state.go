@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/kandev/kandev/internal/agent/runtime/lifecycle"
+	spritesutil "github.com/kandev/kandev/internal/sprites"
 	"github.com/kandev/kandev/internal/task/models"
 	"github.com/kandev/kandev/internal/task/repository/repoerrors"
 	v1 "github.com/kandev/kandev/pkg/api/v1"
@@ -426,6 +427,8 @@ var profileConfigAuthoritativeKeys = []string{
 	// which the reader treats as disabled.
 	lifecycle.MetadataKeySSHReclaimTaskDir,
 	lifecycle.MetadataKeyAllowUserNamespaces,
+	// The Sprites API URL receives the profile's API token.
+	spritesutil.ProfileConfigKeyAPIURL,
 	// The offline budget bounds how long an agent runs unattended; a task
 	// must not lengthen what its profile set.
 	lifecycle.MetadataKeyOfflineBudgetMinutes,

@@ -2317,7 +2317,7 @@ func (s *Service) CreateExecutorProfile(ctx context.Context, req *CreateExecutor
 	if err := s.requireExecutorTypeAdmin(ctx, executor.Type); err != nil {
 		return nil, err
 	}
-	if err := validateOfflineBudgetConfig(req.Config); err != nil {
+	if err := validateProfileConfig(req.Config); err != nil {
 		return nil, err
 	}
 	if executor.Type == models.ExecutorTypePluginRemote {
@@ -2386,7 +2386,7 @@ func (s *Service) UpdateExecutorProfile(ctx context.Context, id string, req *Upd
 		return s.saveExecutorProfileOwnership(ctx, profile, req)
 	}
 	if req.Config != nil {
-		if err := validateOfflineBudgetConfig(req.Config); err != nil {
+		if err := validateProfileConfig(req.Config); err != nil {
 			return nil, err
 		}
 	}

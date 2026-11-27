@@ -117,10 +117,11 @@ type SpritesExecutor struct {
 	agentctlResolver      *AgentctlResolver
 	logger                *logger.Logger
 	agentctlPort          int
-	recoveryClientFactory func(string) *sprites.Client
+	recoveryClientFactory func(token, apiURL string) *sprites.Client
 	mu                    sync.RWMutex
 	proxies               map[string]*SpritesProxySession
 	tokens                map[string]string // cached API tokens per instance
+	apiURLs               map[string]string // cached API base URLs per instance
 }
 
 // NewSpritesExecutor creates a new Sprites runtime.
@@ -139,6 +140,7 @@ func NewSpritesExecutor(
 		agentctlPort:     agentctlPort,
 		proxies:          make(map[string]*SpritesProxySession),
 		tokens:           make(map[string]string),
+		apiURLs:          make(map[string]string),
 	}
 }
 
@@ -175,14 +177,19 @@ func (r *SpritesExecutor) CreateInstance(ctx context.Context, req *ExecutorCreat
 	if token == "" {
 		return nil, fmt.Errorf("SPRITES_API_TOKEN not set in execution environment (configure it in the executor profile)")
 	}
+	apiURL := strings.TrimSpace(getMetadataString(req.Metadata, spritesutil.ProfileConfigKeyAPIURL))
+	if err := spritesutil.ValidateAPIURL(apiURL); err != nil {
+		return nil, err
+	}
 
 	r.mu.Lock()
 	r.tokens[req.InstanceID] = token
+	r.apiURLs[req.InstanceID] = apiURL
 	r.mu.Unlock()
 
 	reconnect := spritesShouldReconnect(req)
 	spriteName := r.resolveSpriteName(req, reconnect)
-	client := spritesutil.NewClient(token, sprites.WithDisableControl())
+	client := spritesutil.NewClient(token, apiURL, sprites.WithDisableControl())
 	progressPlan := newSpritesProgressPlan(reconnect)
 	report := newSpritesStepReporter(req.OnProgress, progressPlan)
 	destroyOnFailure := !reconnect
@@ -597,6 +604,8 @@ func (r *SpritesExecutor) buildInstanceResult(
 			MetadataKeyLocalPort:            localPort,
 			MetadataKeyReuseExistingProcess: reusingExisting,
 			MetadataKeyIsRemote:             true,
+			spritesutil.ProfileConfigKeyAPIURL: strings.TrimSpace(
+				getMetadataString(req.Metadata, spritesutil.ProfileConfigKeyAPIURL)),
 		},
 	}
 }

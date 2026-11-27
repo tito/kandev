@@ -68,6 +68,8 @@ describe("Sprites cards under the pseudo-locale", () => {
         secretId="secret-1"
         baselineSecretId="secret-1"
         onSecretIdChange={() => {}}
+        apiUrl=""
+        onApiUrlChange={() => {}}
         secrets={[{ id: "secret-1", name: "SPRITES_TOKEN" } as never]}
       />,
     );
@@ -79,7 +81,13 @@ describe("Sprites cards under the pseudo-locale", () => {
   it("selects the plural sprite-count form from count, not a concatenated 's'", async () => {
     await activateLocale("en");
     const { container } = render(
-      <SpritesApiKeyCard secretId="secret-1" onSecretIdChange={() => {}} secrets={[]} />,
+      <SpritesApiKeyCard
+        secretId="secret-1"
+        onSecretIdChange={() => {}}
+        apiUrl=""
+        onApiUrlChange={() => {}}
+        secrets={[]}
+      />,
     );
 
     expect(screen.getByText("Connected. 2 active sprites.")).toBeTruthy();

@@ -68,6 +68,7 @@ import type { Executor, ExecutorProfile } from "@/lib/types/http";
 import type { NetworkPolicyRule } from "@/lib/api/domains/settings-api";
 import { executorProfileDiscoveryTarget } from "@/lib/settings-discovery/dynamic-targets";
 import { buildSaveConfig } from "@/components/settings/profile-edit/serialize-executor-config";
+import { parseSpritesApiUrl } from "@/components/settings/profile-edit/sprites-api-url";
 import { useUserNamespacesFormState } from "@/components/settings/profile-edit/use-user-namespaces-form-state";
 import { useDockerNetworksFormState } from "@/components/settings/profile-edit/use-docker-networks-form-state";
 import { useDockerStorageFormState } from "@/components/settings/profile-edit/use-docker-storage-form-state";
@@ -373,6 +374,9 @@ function ExecutorSpecificSections({ executor, profile, form, secrets }: ProfileE
           secretId={form.spritesSecretId}
           baselineSecretId={deriveSpritesSecretId(profile.env_vars)}
           onSecretIdChange={form.setSpritesSecretId}
+          apiUrl={form.spritesApiUrl}
+          baselineApiUrl={parseSpritesApiUrl(profile.config)}
+          onApiUrlChange={form.setSpritesApiUrl}
           secrets={secrets}
         />
       )}
@@ -404,6 +408,7 @@ function ExecutorSpecificSections({ executor, profile, form, secrets }: ProfileE
           isRemote={form.isRemote}
           isSprites={form.isSprites}
           secretId={form.spritesSecretId}
+          spritesApiUrl={form.spritesApiUrl}
           networkRules={form.networkPolicyRules}
           baselineNetworkRules={parseNetworkPolicyRules(profile.config)}
           onNetworkRulesChange={form.setNetworkPolicyRules}

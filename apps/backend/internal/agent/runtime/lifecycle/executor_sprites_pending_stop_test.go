@@ -130,7 +130,7 @@ func newPendingSpritesStopFixture(t *testing.T, failStop bool) *pendingSpritesSt
 		&mockSecretStore{store: map[string]string{"sprite-api-secret": "sprite-api-token"}}, nil, nil,
 		spritesAgentctlPort, newTestLogger(),
 	)
-	backend.setSpritesClientFactory(func(token string) *sprites.Client {
+	backend.setSpritesClientFactory(func(token, _ string) *sprites.Client {
 		if token != "sprite-api-token" {
 			t.Errorf("Sprite API token = %q", token)
 		}

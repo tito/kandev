@@ -30,7 +30,7 @@ const SPRITES_TOKEN_ENV_VAR = "SPRITES_API_TOKEN";
 
 export function SpritesConnectionCard({ secretId }: { secretId?: string }) {
   const { t } = useTranslation();
-  const { status } = useSprites(secretId);
+  const { status } = useSprites({ secretId });
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<SpritesTestResult | null>(null);
 
@@ -38,7 +38,7 @@ export function SpritesConnectionCard({ secretId }: { secretId?: string }) {
     setTesting(true);
     setTestResult(null);
     try {
-      const result = await testSpritesConnection(secretId);
+      const result = await testSpritesConnection({ secretId });
       setTestResult(result);
     } catch {
       setTestResult({
@@ -175,9 +175,9 @@ function StepRow({ step }: { step: SpritesTestStep }) {
   );
 }
 
-export function SpritesInstancesCard({ secretId }: { secretId?: string }) {
+export function SpritesInstancesCard({ secretId, apiUrl }: { secretId?: string; apiUrl?: string }) {
   const { t } = useTranslation();
-  const { instances, loading } = useSprites(secretId);
+  const { instances, loading } = useSprites({ secretId, apiUrl });
   const removeSpritesInstance = useAppStore((state) => state.removeSpritesInstance);
   const [destroying, setDestroying] = useState<string | null>(null);
   const [destroyingAll, setDestroyingAll] = useState(false);
@@ -186,26 +186,26 @@ export function SpritesInstancesCard({ secretId }: { secretId?: string }) {
     async (name: string) => {
       setDestroying(name);
       try {
-        await destroySprite(name, secretId);
+        await destroySprite(name, { secretId, apiUrl });
         removeSpritesInstance(name);
       } finally {
         setDestroying(null);
       }
     },
-    [secretId, removeSpritesInstance],
+    [secretId, apiUrl, removeSpritesInstance],
   );
 
   const handleDestroyAll = useCallback(async () => {
     setDestroyingAll(true);
     try {
-      await destroyAllSprites(secretId);
+      await destroyAllSprites({ secretId, apiUrl });
       for (const inst of instances) {
         removeSpritesInstance(inst.name);
       }
     } finally {
       setDestroyingAll(false);
     }
-  }, [secretId, instances, removeSpritesInstance]);
+  }, [secretId, apiUrl, instances, removeSpritesInstance]);
 
   return (
     <SettingsCard discoveryTargetId={GENERAL_SETTINGS_TARGETS.spritesInstances}>

@@ -41,6 +41,7 @@ import {
   type DockerBuildSuccess,
 } from "@/components/settings/profile-edit/docker-sections";
 import { SpritesApiKeyCard } from "@/components/settings/profile-edit/sprites-api-key-card";
+import { isValidSpritesApiUrl } from "@/components/settings/profile-edit/sprites-api-url";
 import { DockerNetworkCard } from "@/components/settings/profile-edit/docker-network-card";
 import { buildProfileConfig } from "@/components/settings/profile-edit/build-create-profile-config";
 import { dockerNetworksInvalidReasonKey } from "@/components/settings/profile-edit/build-docker-network-config";
@@ -233,6 +234,7 @@ function useCreateProfileFormState(executorType: ExecutorType) {
   const { envVarRows, addEnvVar, removeEnvVar, updateEnvVar } = useEnvVarRows([]);
   const [placeholders, setPlaceholders] = useState<ScriptPlaceholder[]>([]);
   const [spritesSecretId, setSpritesSecretId] = useState<string | null>(null);
+  const [spritesApiUrl, setSpritesApiUrl] = useState("");
   const remoteAuth = useCreateRemoteAuthState();
   const [dockerfile, setDockerfile] = useState("");
   const [imageTag, setImageTag] = useState("");
@@ -292,6 +294,8 @@ function useCreateProfileFormState(executorType: ExecutorType) {
     placeholders,
     spritesSecretId,
     setSpritesSecretId,
+    spritesApiUrl,
+    setSpritesApiUrl,
     networkPolicyRules: remoteAuth.networkPolicyRules,
     setNetworkPolicyRules: remoteAuth.setNetworkPolicyRules,
     remoteCredentials: remoteAuth.remoteCredentials,
@@ -360,6 +364,26 @@ function useCreateProfileSave(executorId: string) {
   return { saving, error, handleSave };
 }
 
+function CreateSpritesApiKeyCard({
+  form,
+  secrets,
+}: {
+  form: ReturnType<typeof useCreateProfileFormState>;
+  secrets: ReturnType<typeof useSecrets>["items"];
+}) {
+  return (
+    <SpritesApiKeyCard
+      secretId={form.spritesSecretId}
+      baselineSecretId={null}
+      onSecretIdChange={form.setSpritesSecretId}
+      apiUrl={form.spritesApiUrl}
+      baselineApiUrl=""
+      onApiUrlChange={form.setSpritesApiUrl}
+      secrets={secrets}
+    />
+  );
+}
+
 function CreateProfileSections({
   executorType,
   form,
@@ -374,14 +398,7 @@ function CreateProfileSections({
     <>
       <ExecutorOwnerChoice value={form.owner} onChange={form.setOwner} creating baseline="" />
       <ProfileDetailsCard name={form.name} baselineName="" onNameChange={form.setName} />
-      {form.isSprites && (
-        <SpritesApiKeyCard
-          secretId={form.spritesSecretId}
-          baselineSecretId={null}
-          onSecretIdChange={form.setSpritesSecretId}
-          secrets={secrets}
-        />
-      )}
+      {form.isSprites && <CreateSpritesApiKeyCard form={form} secrets={secrets} />}
       {form.isDocker && (
         <>
           <DockerfileBuildCard
@@ -508,6 +525,9 @@ function getCreateDisabledReasonKey(
   if (!form.name.trim()) return "executors:enterAProfileName";
   if (form.mcpPolicyErrorKey) return form.mcpPolicyErrorKey;
   if (spritesTokenMissing) return "executors:addASpritesApiKeyBeforeCreating";
+  if (form.isSprites && !isValidSpritesApiUrl(form.spritesApiUrl)) {
+    return "executors:spritesApiUrlInvalid";
+  }
   if (form.isDocker) {
     if (!form.imageTag.trim()) return "executors:enterAnImageTagBeforeCreating";
     if (!form.dockerfile.trim()) return "executors:addDockerfileContentBeforeCreating";
@@ -526,6 +546,7 @@ function buildCreateProfilePayload(form: ReturnType<typeof useCreateProfileFormS
       isSprites: form.isSprites,
       isDocker: form.isDocker,
       isLocalDocker: form.isLocalDocker,
+      spritesApiUrl: form.spritesApiUrl,
       networkPolicyRules: form.networkPolicyRules,
       remoteCredentials: form.remoteCredentials,
       configBundleIds: form.configBundleIds,

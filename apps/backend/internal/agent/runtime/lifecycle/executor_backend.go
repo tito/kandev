@@ -457,6 +457,7 @@ var persistentMetadataKeys = map[string]bool{
 	"remote_auth_secrets":               true,
 	"executor_mcp_policy":               true,
 	"sprites_network_policy_rules":      true,
+	"sprites_api_url":                   true,
 	MetadataKeyExecutorProfileID:        true,
 	MetadataKeyPluginExecutor:           true,
 	MetadataKeyImageTagOverride:         true,

@@ -2,6 +2,7 @@ import type { NetworkPolicyRule } from "@/lib/api/domains/settings-api";
 import type { ExecutorType } from "@/lib/types/http";
 import type { AdditionalNetworkRow } from "@/components/settings/profile-edit/use-docker-networks-form-state";
 import { serializeAdditionalNetworks } from "@/components/settings/profile-edit/build-docker-network-config";
+import { SPRITES_API_URL_KEY } from "@/components/settings/profile-edit/sprites-api-url";
 
 export function getExecutorProfileRuntimeFlags(executorType: ExecutorType) {
   const isRemote =
@@ -20,6 +21,7 @@ export function getExecutorProfileRuntimeFlags(executorType: ExecutorType) {
 
 export type ExecutorProfileConfigForm = {
   isSprites: boolean;
+  spritesApiUrl: string;
   networkPolicyRules: NetworkPolicyRule[];
   isRemote: boolean;
   remoteCredentials: string[];
@@ -54,6 +56,7 @@ export function buildSaveConfig(
 ): Record<string, string> {
   const config = { ...baseConfig };
   setJsonConfig(config, "sprites_network_policy_rules", form.isSprites, form.networkPolicyRules);
+  setTextConfig(config, SPRITES_API_URL_KEY, form.isSprites ? form.spritesApiUrl.trim() : "");
   setJsonConfig(config, "remote_credentials", form.isRemote, form.remoteCredentials);
   setJsonConfig(config, "agent_config_bundles", form.isRemote, form.configBundleIds);
   const envVars = Object.fromEntries(

@@ -13,20 +13,20 @@ import (
 	"github.com/kandev/kandev/internal/task/models"
 )
 
-func (r *SpritesExecutor) setSpritesClientFactory(factory func(string) *spritesapi.Client) {
+func (r *SpritesExecutor) setSpritesClientFactory(factory func(token, apiURL string) *spritesapi.Client) {
 	r.mu.Lock()
 	r.recoveryClientFactory = factory
 	r.mu.Unlock()
 }
 
-func (r *SpritesExecutor) recoveryClient(token string) *spritesapi.Client {
+func (r *SpritesExecutor) recoveryClient(token, apiURL string) *spritesapi.Client {
 	r.mu.RLock()
 	factory := r.recoveryClientFactory
 	r.mu.RUnlock()
 	if factory != nil {
-		return factory(token)
+		return factory(token, apiURL)
 	}
-	return spritesapi.New(token, spritesapi.WithDisableControl())
+	return spritesutil.NewClient(token, apiURL, spritesapi.WithDisableControl())
 }
 
 func (r *SpritesExecutor) RecoverInstancesDetailed(
@@ -101,7 +101,7 @@ func (r *SpritesExecutor) inspectSavedSprite(
 	if token == "" {
 		return nil, nil, RecoveryOutcomeUnknown
 	}
-	client := r.recoveryClient(token)
+	client := r.recoveryClient(token, r.apiURLFor(stored))
 	sprite, err := client.GetSprite(ctx, spriteName)
 	if err != nil {
 		if isSpritesNotFound(err) {
@@ -207,6 +207,7 @@ func (r *SpritesExecutor) Close() error {
 	}
 	r.proxies = make(map[string]*SpritesProxySession)
 	r.tokens = make(map[string]string)
+	r.apiURLs = make(map[string]string)
 	r.mu.Unlock()
 	for _, proxy := range proxies {
 		r.closeProxySession(proxy)

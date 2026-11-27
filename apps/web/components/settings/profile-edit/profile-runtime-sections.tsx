@@ -115,6 +115,7 @@ type SpritesSectionsProps = {
   isRemote: boolean;
   isSprites: boolean;
   secretId: string | null;
+  spritesApiUrl?: string;
   networkRules: NetworkPolicyRule[];
   baselineNetworkRules?: NetworkPolicyRule[];
   onNetworkRulesChange: (rules: NetworkPolicyRule[]) => void;
@@ -145,6 +146,7 @@ export function SpritesSections({
   isRemote,
   isSprites,
   secretId,
+  spritesApiUrl,
   networkRules,
   baselineNetworkRules,
   onNetworkRulesChange,
@@ -172,7 +174,7 @@ export function SpritesSections({
 }: SpritesSectionsProps) {
   return (
     <>
-      {isSprites && secretId && <SpritesInstancesCard secretId={secretId} />}
+      {isSprites && secretId && <SpritesInstancesCard secretId={secretId} apiUrl={spritesApiUrl} />}
       <RemoteCredentialsCard
         isRemote={isRemote}
         selectedIds={remoteCredentials}
